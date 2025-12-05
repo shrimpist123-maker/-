@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水的加熱探討活動 - 溫度模擬</title>
+    <style>
+        /* CSS 樣式確保視覺呈現和響應性 */
+        :root {
+            --water-color: #4da6ff;
+            --flame-color: orange;
+            --flame-highlight: yellow;
+            --initial-temp: 20;
+            --max-temp: 100;
+        }
+
+        body {
+            font-family: 'Inter', Arial, sans-serif;
+            padding: 20px;
+            background-color: #f0f4f8;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: #0d47a1;
+            margin-bottom: 20px;
+        }
+
+        .main-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        /* --- 模擬圖形區 --- */
+        .simulation-area {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .heater-setup {
+            position: relative;
+            width: 180px;
+            height: 250px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            margin-top: 50px;
+        }
+
+        .beaker {
+            position: relative;
+            width: 120px;
+            height: 150px;
+            border: 3px solid #333;
+            border-radius: 0 0 15px 15px;
+            background-color: #f9f9f9;
+            overflow: hidden;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .water {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background-color: var(--water-color);
+            transition: height 0.5s ease-out;
+            border-top: 1px solid #0d47a1;
+        }
+
+        /* 溫度計樣式 */
+        .thermometer {
+            position: absolute;
+            right: -30px;
+            top: 5px;
+            width: 12px;
+            height: 140px;
+            background-color: rgba(255, 255, 255, 0.8);
+            border: 1px solid #333;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .mercury {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background-color: red;
+            height: 10%; /* 初始高度 */
+            transition: height 0.5s ease;
+        }
+
+        .temp-display {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            font-weight: bold;
+            color: #d32f2f;
+            background-color: #fff;
+            padding: 2px 5px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        .gauze {
+            width: 150px;
+            height: 5px;
+            background-color: #aaa;
+            margin-top: -2px;
+            border-radius: 2px;
+        }
+
+        .tripod {
+            width: 180px;
+            height: 10px;
+            background-color: #333;
+            margin-top: 5px;
+        }
+
+        .flame {
+            width: 40px;
+            height: 50px;
+            position: absolute;
+            /* 修正火焰位置：使其位於三腳架/陶瓷纖維網的下方 */
+            bottom: 0px; 
+            transition: opacity 0.5s;
+        }
+        
+        /* 火焰 SVG 繪製 */
+        .flame svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .flame.off {
+            opacity: 0;
+        }
+
+        /* --- 控制與數據區 --- */
+        .controls-data {
+            flex: 1.5;
+            min-width: 400px;
+        }
+
+        .controls {
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 6px;
+            background-color: #f9f9f9;
+        }
+
+        .control-group label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .control-group input[type="radio"] {
+            margin-right: 5px;
+        }
+
+        .control-group span {
+            margin-right: 20px;
+        }
+
+        /* 按鈕樣式 */
+        #togglePower {
+            padding: 12px 25px;
+            font-size: 18px;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            margin-top: 15px;
+            width: 100%;
+            font-weight: bold;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        #togglePower:active {
+            transform: scale(0.99);
+        }
+
+        #togglePower.power-on {
+            background-color: #4CAF50; /* 綠色 - 加熱中 */
+            color: white;
+            box-shadow: 0 4px #388E3C;
+        }
+
+        #togglePower.power-on:hover {
+            background-color: #66BB6A;
+        }
+
+        #togglePower.power-off {
+            background-color: #f44336; /* 紅色 - 未加熱 */
+            color: white;
+            box-shadow: 0 4px #D32F2F;
+        }
+        
+        #togglePower.power-off:hover {
+            background-color: #E57373;
+        }
+
+        .data-display {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 2px solid #0d47a1;
+            border-radius: 8px;
+            background-color: #e3f2fd;
+        }
+
+        .data-display p {
+            margin: 5px 0;
+            font-size: 16px;
+        }
+
+        .data-display strong {
+            color: #0d47a1;
+            font-size: 1.1em;
+        }
+
+        /* --- 數據表格樣式 --- */
+        .table-section h2 {
+            margin-top: 0;
+        }
+        
+        #dataTable {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin-top: 15px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        #dataTable th, #dataTable td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: center;
+        }
+
+        #dataTable thead th {
+            background-color: #bbdefb;
+            color: #333;
+            font-weight: bold;
+        }
+
+        #dataTable tbody tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        #dataTable tbody tr.current-step {
+            background-color: #fff9c4;
+            font-weight: bold;
+        }
+        
+        #dataTable td.recorded-temp {
+            font-weight: 600;
+            color: #0d47a1;
+        }
+        
+        #dataTable td.calculated-delta {
+            font-weight: 600;
+            color: #d32f2f;
+        }
+        
+        /* 響應式調整 */
+        @media (max-width: 800px) {
+            .main-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            .controls-data {
+                min-width: unset;
+                width: 100%;
+            }
+            #dataTable {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>水的加熱探討活動</h1>
+
+    <div class="main-container">
+        
+        <!-- 1. 模擬圖形區 -->
+        <div class="simulation-area">
+            <div class="heater-setup">
+                <!-- 燒杯、水和溫度計 -->
+                <div id="beaker" class="beaker">
+                    <div id="water" class="water"></div>
+                    <div id="thermometer" class="thermometer">
+                        <!-- 溫度顯示在水銀柱上方 -->
+                        <div id="temp-display" class="temp-display">20.0 °C</div>
+                        <div id="mercury" class="mercury"></div>
+                    </div>
+                </div>
+                <!-- 陶瓷纖維網 -->
+                <div class="gauze"></div>
+                <!-- 三腳架 -->
+                <div class="tripod"></div>
+                <!-- 火源 (SVG 火焰圖形) -->
+                <div id="flame" class="flame off">
+                    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M50 0 Q 30 50 50 100 T 70 50 Q 50 0 Z" fill="var(--flame-highlight)" opacity="0.6">
+                            <animate attributeName="opacity" values="0.6;0.8;0.6" dur="0.8s" repeatCount="indefinite" />
+                        </path>
+                        <path d="M50 10 Q 35 60 50 100 Q 65 60 50 10 Z" fill="var(--flame-color)">
+                            <animate attributeName="d" values="M50 10 Q 35 60 50 100 Q 65 60 50 10 Z;M50 15 Q 40 55 50 95 Q 60 55 50 15 Z;M50 10 Q 35 60 50 100 Q 65 60 50 10 Z" dur="1s" repeatCount="indefinite" />
+                        </path>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 控制與數據區 -->
+        <div class="controls-data">
+            
+            <div class="controls">
+                <h2>🧪 實驗設定</h2>
+                
+                <div class="control-group">
+                    <label>選擇水量 (加熱前)：</label>
+                    <span>
+                        <input type="radio" id="mass50" name="waterMass" value="50" checked>
+                        <label for="mass50">50 公克</label>
+                    </span>
+                    <span>
+                        <input type="radio" id="mass100" name="waterMass" value="100">
+                        <label for="mass100">100 公克</label>
+                    </span>
+                    <p class="text-sm mt-2">火源固定提供：1000 卡 / 30 秒</p>
+                </div>
+                
+                <div class="control-group data-display">
+                    <!-- 顯示單位為秒鐘 -->
+                    <p>計時器: <strong id="timeValue">0.0</strong> 秒鐘</p> 
+                    <p>當前溫度: <strong id="currentTemp">20.0</strong> °C</p>
+                </div>
+
+                <button id="togglePower" class="power-off">🔴 啟動/停止加熱</button>
+            </div>
+
+            <!-- 3. 數據表格 -->
+            <div class="table-section">
+                <h2>📊 實驗數據記錄</h2>
+                <p>當前水量：<strong id="currentMassDisplay">50</strong> 公克</p>
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <!-- 表頭單位為秒鐘 -->
+                            <th>加熱時間 (秒鐘)</th> 
+                            <th>溫度 (T) (°C)</th>
+                            <th>上升溫度 (T-T₀) (°C)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 數據將由JS填充 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // JavaScript 模擬邏輯
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM 元素引用 ---
+            const massInputs = document.querySelectorAll('input[name="waterMass"]');
+            const togglePowerButton = document.getElementById('togglePower');
+            const waterElement = document.getElementById('water');
+            const mercuryElement = document.getElementById('mercury');
+            const tempDisplay = document.getElementById('temp-display');
+            const flameElement = document.getElementById('flame');
+            const dataTableBody = document.querySelector('#dataTable tbody');
+            const timeValueDisplay = document.getElementById('timeValue');
+            const currentTempDisplay = document.getElementById('currentTemp');
+            const currentMassDisplay = document.getElementById('currentMassDisplay');
+
+            // --- 模擬參數 ---
+            let waterMass = parseInt(document.querySelector('input[name="waterMass"]:checked').value); // 水的質量 (g)
+            const heatRate = 1000;                      // 每 30 秒提供的熱量 (cal)
+            let currentTemp = 20.0;                     // 當前溫度 (°C)
+            const initialTemp = 20.0;                   // 初始溫度 (°C)
+            let heatingTimeSec = 0.0;                   // 加熱時間 (秒)
+            const specificHeat = 1.0;                   // 水的比熱 (cal/g·°C)
+            const timeStepSec = 30.0;                   // 實驗記錄的時間間隔 (秒)
+            const maxTimeSec = 150.0;                   // 最大記錄時間 (秒) (2.5 分鐘 = 150 秒)
+
+            let isHeating = false;
+            let animationFrameId = null;
+            let startTime = null;
+            let nextRecordTimeSec = timeStepSec; // 下一個記錄時間點 (秒)
+            let recordedData = {}; // 存儲已記錄的數據 {0: {temp, deltaT}, 30: {temp, deltaT}, ...}
+
+            // --- 輔助函數 ---
+
+            // 更新水量視覺效果
+            function updateWaterVisuals() {
+                // 50g 設為 45% 高度, 100g 設為 90% 高度 (視覺區分)
+                let heightRatio = (waterMass === 50) ? 45 : 90;
+                waterElement.style.height = `${heightRatio}%`;
+                currentMassDisplay.textContent = waterMass;
+            }
+
+            // 更新溫度計視覺效果
+            function updateThermometerVisuals() {
+                const minVisTemp = initialTemp;
+                const maxVisTemp = 100;
+                const minVisHeight = 10; // 水銀柱最低高度 (20°C)
+                const maxVisHeight = 90; // 水銀柱最高高度 (100°C)
+                
+                // 確保溫度在範圍內
+                let clampedTemp = Math.max(minVisTemp, Math.min(maxVisTemp, currentTemp));
+
+                // 線性映射
+                const tempRange = maxVisTemp - minVisTemp;
+                const heightRange = maxVisHeight - minVisHeight;
+                
+                let mercuryHeight = minVisHeight + (clampedTemp - minVisTemp) * (heightRange / tempRange);
+                
+                mercuryElement.style.height = `${mercuryHeight}%`;
+                tempDisplay.textContent = `${currentTemp.toFixed(1)} °C`;
+                currentTempDisplay.textContent = currentTemp.toFixed(1);
+            }
+
+            // 初始化或重置數據表格
+            function setupDataTable() {
+                dataTableBody.innerHTML = '';
+                recordedData = {};
+                
+                // 預設填寫 0 到 150 秒 (2.5 分鐘) 的行
+                for (let t = 0; t <= maxTimeSec + 1; t += timeStepSec) {
+                    const time = Math.round(t); // 使用整數秒
+                    const row = dataTableBody.insertRow();
+                    row.id = `row-${time}`;
+                    
+                    row.insertCell().textContent = time; // 加熱時間 (秒)
+                    
+                    // 溫度 (T)
+                    const tempCell = row.insertCell();
+                    tempCell.classList.add('recorded-temp');
+                    tempCell.textContent = '';
+                    
+                    // 上升溫度 (T-T₀)
+                    const deltaTCell = row.insertCell();
+                    deltaTCell.classList.add('calculated-delta');
+                    deltaTCell.textContent = '';
+
+                    // 記錄初始值 0 秒
+                    if (time === 0) {
+                        tempCell.textContent = initialTemp.toFixed(1);
+                        deltaTCell.textContent = (0.0).toFixed(1);
+                        recordedData[time] = { temp: initialTemp, deltaT: 0.0 };
+                    }
+                }
+            }
+
+            // 記錄當前數據到表格
+            function recordDataStep() {
+                const time = Math.round(heatingTimeSec); // 記錄四捨五入的整數秒
+                const deltaT = currentTemp - initialTemp;
+                const rowId = `row-${time}`;
+                const row = document.getElementById(rowId);
+                
+                if (row) {
+                    // 記錄數據
+                    row.cells[1].textContent = currentTemp.toFixed(1);
+                    row.cells[2].textContent = deltaT.toFixed(1);
+                    recordedData[time] = { temp: currentTemp, deltaT: deltaT };
+                    
+                    // 標記為已記錄
+                    row.classList.remove('current-step');
+                }
+            }
+            
+            // --- 核心模擬邏輯 ---
+            function simulateHeating(timestamp) {
+                if (startTime === null) {
+                    startTime = timestamp;
+                }
+
+                const elapsedMs = timestamp - startTime;
+                
+                // 將毫秒轉換為秒
+                heatingTimeSec = elapsedMs / 1000; 
+                
+                // 核心物理計算: Q = m * c * ΔT => ΔT = Q / (m * c)
+                // Q 是每 30 秒 1000 cal。
+                
+                const timeRatio = elapsedMs / (timeStepSec * 1000); // 已經經過了多少個 30 秒的週期
+                
+                // 總溫度上升 ΔT_total = Q_total / (waterMass * specificHeat)
+                // currentTemp = initialTemp + ΔT_total
+
+                if (waterMass > 0) {
+                    const deltaT_total = (timeRatio * heatRate) / (waterMass * specificHeat);
+                    currentTemp = initialTemp + deltaT_total;
+                } else {
+                    currentTemp = 100.0; 
+                }
+
+                // 限制最高溫度為 100°C
+                currentTemp = Math.min(100.0, currentTemp);
+
+                // 更新計時器顯示 (顯示到小數點一位的秒數)
+                timeValueDisplay.textContent = heatingTimeSec.toFixed(1);
+                
+                // --- 數據記錄與視覺更新 ---
+                updateThermometerVisuals();
+                
+                // 檢查是否到達下一個記錄時間點 (使用 Math.round 來處理浮點數比較誤差)
+                if (heatingTimeSec >= nextRecordTimeSec - 0.05) { // 允許 50 毫秒的誤差
+                    recordDataStep();
+                    
+                    // 設定下一個記錄點
+                    nextRecordTimeSec += timeStepSec;
+                    
+                    // 確保下一個記錄點的行被標記
+                    const nextTime = Math.round(nextRecordTimeSec);
+                    const nextRowId = `row-${nextTime}`;
+                    const nextRow = document.getElementById(nextRowId);
+                    
+                    // 只有在未達到最大時間時才標記下一行
+                    if (nextRow && nextTime <= maxTimeSec) { 
+                         nextRow.classList.add('current-step');
+                    }
+                }
+                
+                // 達到沸騰 (100°C) 或到達最大時間 (150秒) 自動停止
+                if (currentTemp >= 100.0 || heatingTimeSec >= maxTimeSec) {
+                    // 確保在停止時記錄最後的數據
+                    if (heatingTimeSec >= maxTimeSec && Math.round(parseFloat(Object.keys(recordedData).pop())) < maxTimeSec) {
+                       // 強制記錄 150 秒的數據
+                       recordDataStep();
+                    }
+                    stopHeating();
+                    
+                    if (currentTemp >= 100.0) {
+                        togglePowerButton.textContent = '✅ 達到沸點 (100°C)';
+                    } else {
+                        togglePowerButton.textContent = '✅ 實驗完成 (150 秒)';
+                    }
+                    togglePowerButton.classList.remove('power-on');
+                    togglePowerButton.classList.add('power-off');
+                }
+                
+                // 繼續下一幀動畫
+                if (isHeating) {
+                    animationFrameId = requestAnimationFrame(simulateHeating);
+                }
+            }
+
+            // --- 控制函數 ---
+            function startHeating() {
+                // 重置所有狀態
+                currentTemp = initialTemp;
+                heatingTimeSec = 0.0;
+                startTime = null;
+                nextRecordTimeSec = timeStepSec;
+                setupDataTable(); // 重置表格，並填寫 0 秒數據
+                updateWaterVisuals();
+                updateThermometerVisuals();
+
+                isHeating = true;
+                togglePowerButton.textContent = '⏸ 停止加熱';
+                togglePowerButton.classList.remove('power-off');
+                togglePowerButton.classList.add('power-on');
+                flameElement.classList.remove('off'); // 顯示火焰
+                
+                // 鎖定水量設定
+                massInputs.forEach(input => input.disabled = true);
+                
+                // 標記下一個記錄點 (30 秒)
+                const firstRow = document.getElementById(`row-${timeStepSec}`);
+                if (firstRow) firstRow.classList.add('current-step');
+
+                // 啟動動畫循環
+                animationFrameId = requestAnimationFrame(simulateHeating);
+            }
+
+            function stopHeating() {
+                if (animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                }
+                isHeating = false;
+                flameElement.classList.add('off'); // 隱藏火焰
+                massInputs.forEach(input => input.disabled = false); // 解鎖設定
+            }
+
+
+            // --- 事件監聽 ---
+            massInputs.forEach(input => {
+                input.addEventListener('change', (e) => {
+                    if (isHeating) return;
+                    waterMass = parseInt(e.target.value);
+                    updateWaterVisuals();
+                    // 重置表格和溫度，以便在切換水量後開始新實驗
+                    currentTemp = initialTemp;
+                    heatingTimeSec = 0.0;
+                    setupDataTable(); 
+                    updateThermometerVisuals();
+                    timeValueDisplay.textContent = heatingTimeSec.toFixed(1);
+                    togglePowerButton.textContent = '🔴 啟動/停止加熱';
+                });
+            });
+
+            // 原始點擊處理函數
+            function startStopClickHandler() {
+                if (!isHeating) {
+                    // 啟動邏輯
+                    startHeating();
+                } else {
+                    // 停止邏輯 (暫停/重置)
+                    stopHeating();
+                    togglePowerButton.textContent = '▶️ 繼續/重置實驗';
+                    
+                    // 允許使用者選擇繼續或重置
+                    togglePowerButton.onclick = function() {
+                        if (togglePowerButton.textContent.includes('繼續')) {
+                            // 恢復加熱
+                            isHeating = true;
+                            togglePowerButton.textContent = '⏸ 停止加熱';
+                            togglePowerButton.classList.remove('power-off');
+                            togglePowerButton.classList.add('power-on');
+                            flameElement.classList.remove('off');
+                            massInputs.forEach(input => input.disabled = true);
+                            
+                            // 重新啟動動畫 (從當前時間點開始)
+                            startTime = performance.now() - (heatingTimeSec * 1000); // 1000 毫秒/秒
+                            animationFrameId = requestAnimationFrame(simulateHeating);
+                            
+                        } else if (togglePowerButton.textContent.includes('重置')) {
+                            // 重置所有狀態
+                            currentTemp = initialTemp;
+                            heatingTimeSec = 0.0;
+                            setupDataTable();
+                            updateThermometerVisuals();
+                            timeValueDisplay.textContent = heatingTimeSec.toFixed(1);
+                            togglePowerButton.textContent = '🔴 啟動/停止加熱';
+                            togglePowerButton.onclick = startStopClickHandler; // 恢復原始點擊處理
+                        }
+                    };
+                    
+                }
+            }
+
+            togglePowerButton.addEventListener('click', startStopClickHandler);
+
+
+            // --- 初始化 ---
+            function initialize() {
+                updateWaterVisuals();
+                updateThermometerVisuals();
+                setupDataTable();
+            }
+
+            initialize();
+        });
+    </script>
+</body>
+</html>
